@@ -30,7 +30,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void returnsProblemDetailsForApiException() throws Exception {
-        mockMvc.perform(get("/test/api-exception"))
+        mockMvc.perform(get("/api/error-test/api-exception"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
@@ -41,7 +41,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void returnsFieldErrorsForInvalidBody() throws Exception {
         mockMvc.perform(
-                        post("/test/validation")
+                        post("/api/error-test/validation")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"name\":\"\",\"email\":\"anna@example.com\"}"))
                 .andExpect(status().isBadRequest())
@@ -54,7 +54,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void returnsMalformedRequestForUnreadableJson() throws Exception {
         mockMvc.perform(
-                        post("/test/validation")
+                        post("/api/error-test/validation")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"name\":"))
                 .andExpect(status().isBadRequest())
@@ -64,7 +64,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void returnsMalformedRequestForBadUuidInPath() throws Exception {
-        mockMvc.perform(get("/test/accounts/not-a-uuid"))
+        mockMvc.perform(get("/api/error-test/accounts/not-a-uuid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
@@ -72,7 +72,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void returnsNotFoundForUnknownPath() throws Exception {
-        mockMvc.perform(get("/test/does-not-exist"))
+        mockMvc.perform(get("/api/error-test/does-not-exist"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
@@ -81,7 +81,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void returnsInternalErrorWithoutDetailsForUnexpectedException() throws Exception {
         MvcResult result =
-                mockMvc.perform(get("/test/boom"))
+                mockMvc.perform(get("/api/error-test/boom"))
                         .andExpect(status().isInternalServerError())
                         .andExpect(
                                 content()
@@ -97,7 +97,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void includesRequestIdAndEmptyErrorsOnEveryErrorResponse() throws Exception {
-        mockMvc.perform(get("/test/api-exception"))
+        mockMvc.perform(get("/api/error-test/api-exception"))
                 .andExpect(jsonPath("$.requestId").value(""))
                 .andExpect(jsonPath("$.errors").isEmpty());
     }

@@ -13,20 +13,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class ErrorTestController {
 
-    @GetMapping("/test/api-exception")
+    @GetMapping("/api/error-test/api-exception")
     void throwApiException() {
         throw new ApiException(ErrorCode.NOT_FOUND, "user 42 does not exist");
     }
 
-    @PostMapping("/test/validation")
+    @PostMapping("/api/error-test/validation")
     void validation(@Valid @RequestBody TestRequest request) {}
 
     record TestRequest(@NotBlank String name, @Email String email) {}
 
-    @GetMapping("/test/accounts/{id}")
+    @GetMapping("/api/error-test/accounts/{id}")
     void getAccount(@PathVariable UUID id) {}
 
-    @GetMapping("/test/boom")
+    @GetMapping("/api/error-test/boom")
     void boom() {
         throw new IllegalStateException("secret internal detail");
     }

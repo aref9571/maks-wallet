@@ -1,6 +1,8 @@
 package io.github.aref9571.maks.config;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
@@ -11,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -74,6 +77,24 @@ class RoleAuthorizationTest {
     @Test
     void anonymousIsRefusedOnCustomerPath() throws Exception {
         mockMvc.perform(get("/api/test")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anonymousGetsProblemDetailsOnAdminPath() throws Exception {
+        mockMvc.perform(get("/api/admin/test"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void userGetsProblemDetailsOnAdminPath() throws Exception {
+        mockMvc.perform(
+                        get("/api/admin/test")
+                                .header("Authorization", "Bearer " + tokenWithRole("USER")))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     private String tokenWithRole(String role) {

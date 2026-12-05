@@ -53,3 +53,21 @@ This one command runs three checks: the tests, the formatting check (Spotless wi
 ```
 
 3. Every push to GitHub starts the workflow in `.github/workflows/ci.yml`. It runs the same `./mvnw -B verify` on a clean machine in a job called `backend`. The `main` branch only accepts a commit whose `backend` check is green.
+
+## Backend: the first admin account
+
+There is no endpoint that creates an admin, so nobody can ask the API for one. The backend creates the admin once, at startup, from two environment variables.
+
+| Variable | Meaning |
+|---|---|
+| `ADMIN_BOOTSTRAP_EMAIL` | Email of the admin account. It is trimmed and stored in lower case. |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Password of the admin account. It is stored only as a BCrypt hash. |
+
+1. Set both variables before you start the backend. Use your own values. Never write them into a file that goes to Git.
+
+```bash
+export ADMIN_BOOTSTRAP_EMAIL=<admin email>
+export ADMIN_BOOTSTRAP_PASSWORD=<long admin password>
+```
+
+2. On every start the backend does this: if either variable is empty, it creates nothing. If an admin already exists, it creates nothing. Otherwise it creates one admin with the role `ADMIN`. So restarting the backend never creates a second admin, and changing the variables later does not change an existing admin.

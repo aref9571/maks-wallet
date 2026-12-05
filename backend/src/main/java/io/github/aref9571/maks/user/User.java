@@ -33,17 +33,12 @@ public class User {
     protected User() {}
 
     public static User register(String email, String passwordHash, String fullName, Clock clock) {
-        User user = new User();
-        user.id = UUID.randomUUID();
-        user.email = email;
-        user.passwordHash = passwordHash;
-        user.fullName = fullName;
-        user.role = Role.USER;
-        user.enabled = true;
-        Instant now = clock.instant();
-        user.createdAt = now;
-        user.updatedAt = now;
-        return user;
+        return create(email, passwordHash, fullName, Role.USER, clock);
+    }
+
+    public static User registerAdmin(
+            String email, String passwordHash, String fullName, Clock clock) {
+        return create(email, passwordHash, fullName, Role.ADMIN, clock);
     }
 
     public void changeFullName(String newFullName, Clock clock) {
@@ -73,5 +68,20 @@ public class User {
 
     public String passwordHash() {
         return passwordHash;
+    }
+
+    private static User create(
+            String email, String passwordHash, String fullName, Role role, Clock clock) {
+        User user = new User();
+        user.id = UUID.randomUUID();
+        user.email = email;
+        user.passwordHash = passwordHash;
+        user.fullName = fullName;
+        user.role = role;
+        user.enabled = true;
+        Instant now = clock.instant();
+        user.createdAt = now;
+        user.updatedAt = now;
+        return user;
     }
 }

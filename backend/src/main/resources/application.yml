@@ -16,3 +16,6 @@ maks:
     secret: ${JWT_SECRET:bG9jYWwtZGV2LW9ubHktbm90LWEtcmVhbC1zZWNyZXQtMDEyMzQ1Njc4OQ==}
     issuer: maks-api
     access-token-lifetime: 15m
+  admin:
+    bootstrap-email: ${ADMIN_BOOTSTRAP_EMAIL:}
+    bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD:}

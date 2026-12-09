@@ -72,3 +72,8 @@ Authorization: Bearer {{login.response.body.$.accessToken}}
 ### Current user without a token (expect 401)
 GET http://localhost:8080/api/users/me
 
+### Refresh the session (expect 200, a new access token and a new Set-Cookie; log in first)
+POST http://localhost:8080/api/auth/refresh
+
+### Refresh again (expect 200 again: each refresh replaces the cookie with a new one)
+POST http://localhost:8080/api/auth/refresh

@@ -1,0 +1,79 @@
+package io.github.aref9571.maks.auth;
+
+import io.github.aref9571.maks.common.error.ApiException;
+import io.github.aref9571.maks.common.error.ErrorCode;
+import io.github.aref9571.maks.config.RefreshTokenProperties;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class RefreshTokenService {
+
+    private static final int TOKEN_BYTES = 32;
+
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final RefreshTokenProperties properties;
+    private final Clock clock;
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public RefreshTokenService(
+            RefreshTokenRepository refreshTokenRepository,
+            RefreshTokenProperties properties,
+            Clock clock) {
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public String issue(UUID userId, UUID familyId) {
+        String rawToken = generateRawToken();
+        saveNewToken(userId, familyId, rawToken, clock.instant());
+        return rawToken;
+    }
+
+    @Transactional
+    public RotatedToken rotate(String rawToken) {
+        Instant now = clock.instant();
+        RefreshToken oldToken =
+                refreshTokenRepository
+                        .findByTokenHash(TokenHasher.sha256Hex(rawToken))
+                        .orElseThrow(RefreshTokenService::invalidRefreshToken);
+        if (oldToken.isRevoked() || oldToken.isExpired(now)) {
+            throw invalidRefreshToken();
+        }
+        String newRawToken = generateRawToken();
+        RefreshToken newToken =
+                saveNewToken(oldToken.userId(), oldToken.familyId(), newRawToken, now);
+        oldToken.revoke(newToken.id(), now);
+        return new RotatedToken(oldToken.userId(), newRawToken);
+    }
+
+    private String generateRawToken() {
+        byte[] randomBytes = new byte[TOKEN_BYTES];
+        secureRandom.nextBytes(randomBytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+    }
+
+    private RefreshToken saveNewToken(UUID userId, UUID familyId, String rawToken, Instant now) {
+        RefreshToken token =
+                RefreshToken.issue(
+                        userId,
+                        familyId,
+                        TokenHasher.sha256Hex(rawToken),
+                        now.plus(properties.lifetime()),
+                        now);
+        refreshTokenRepository.save(token);
+        return token;
+    }
+
+    private static ApiException invalidRefreshToken() {
+        return new ApiException(
+                ErrorCode.INVALID_REFRESH_TOKEN, "Refresh token is invalid or expired.");
+    }
+}

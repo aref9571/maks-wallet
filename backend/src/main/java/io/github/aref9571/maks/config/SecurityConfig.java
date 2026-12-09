@@ -41,7 +41,10 @@ public class SecurityConfig {
                                                 jwtAuthenticationConverter())))
                 .authorizeHttpRequests(rules ->
                         rules.requestMatchers(
-                                        HttpMethod.POST, "/api/auth/register", "/api/auth/login")
+                                        HttpMethod.POST,
+                                        "/api/auth/register",
+                                        "/api/auth/login",
+                                        "/api/auth/refresh")
                                 .permitAll()
                                 .requestMatchers("/api/status", "/actuator/health")
                                 .permitAll()

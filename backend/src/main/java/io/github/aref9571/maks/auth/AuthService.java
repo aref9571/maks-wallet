@@ -7,6 +7,7 @@ import io.github.aref9571.maks.user.UserRepository;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,16 +21,19 @@ public class AuthService {
     private final Clock clock;
     private final TokenService tokenService;
     private final String dummyPasswordHash;
+    private final RefreshTokenService refreshTokenService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             Clock clock,
-            TokenService tokenService) {
+            TokenService tokenService,
+            RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.tokenService = tokenService;
+        this.refreshTokenService = refreshTokenService;
         this.dummyPasswordHash = passwordEncoder.encode("not-a-real-password");
     }
 
@@ -48,7 +52,7 @@ public class AuthService {
         }
     }
 
-    public LoginResponse login(LoginRequest request) {
+    public LoginResult login(LoginRequest request) {
         String email = request.email().toLowerCase(Locale.ROOT);
         Optional<User> found = userRepository.findByEmail(email);
         String hashToCheck = found.map(User::passwordHash).orElse(dummyPasswordHash);
@@ -58,11 +62,34 @@ public class AuthService {
                     ErrorCode.INVALID_CREDENTIALS, "Email or password is incorrect.");
         }
         User user = found.get();
+        LoginResponse loginResponse = toLoginResponse(user);
+        String refreshToken = refreshTokenService.issue(user.id(), UUID.randomUUID());
+        return new LoginResult(loginResponse, refreshToken);
+    }
+
+    public LoginResult refresh(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw invalidRefreshToken();
+        }
+        RotatedToken rotated = refreshTokenService.rotate(rawRefreshToken);
+        User user =
+                userRepository
+                        .findById(rotated.userId())
+                        .orElseThrow(AuthService::invalidRefreshToken);
+        return new LoginResult(toLoginResponse(user), rotated.rawToken());
+    }
+
+    private LoginResponse toLoginResponse(User user) {
         return new LoginResponse(
                 tokenService.createAccessToken(user),
                 "Bearer",
                 tokenService.accessTokenLifeTimeSeconds(),
                 toResponse(user));
+    }
+
+    private static ApiException invalidRefreshToken() {
+        return new ApiException(
+                ErrorCode.INVALID_REFRESH_TOKEN, "Refresh token is invalid or expired.");
     }
 
     private static ApiException emailAlreadyRegistered() {

@@ -51,6 +51,8 @@ class AuthServiceTest {
 
     @MockitoBean private TokenService tokenService;
 
+    @MockitoBean private RefreshTokenService refreshTokenService;
+
     @Test
     void storesTrimmedLowerCaseEmailAndBcryptHash() {
         RegisterRequest request =
@@ -87,16 +89,19 @@ class AuthServiceTest {
     void logsInWithCorrectPasswordAndReturnsToken() {
         when(tokenService.createAccessToken(any(User.class))).thenReturn("token-value");
         when(tokenService.accessTokenLifeTimeSeconds()).thenReturn(900L);
+        when(refreshTokenService.issue(any(), any())).thenReturn("raw-refresh-token");
         authService.register(
                 new RegisterRequest("anna@example.com", "Anna Smith", "correct horse battery"));
 
-        LoginResponse response =
+        LoginResult result =
                 authService.login(new LoginRequest(" Anna@Example.com ", "correct horse battery"));
+        LoginResponse response = result.response();
 
         assertThat(response.accessToken()).isEqualTo("token-value");
         assertThat(response.tokenType()).isEqualTo("Bearer");
         assertThat(response.expiresIn()).isEqualTo(900L);
         assertThat(response.user().email()).isEqualTo("anna@example.com");
+        assertThat(result.refreshToken()).isEqualTo("raw-refresh-token");
     }
 
     @Test

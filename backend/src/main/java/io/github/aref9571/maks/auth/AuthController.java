@@ -1,7 +1,9 @@
 package io.github.aref9571.maks.auth;
 
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -9,9 +11,11 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final RefreshCookieFactory refreshCookieFactory;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, RefreshCookieFactory refreshCookieFactory) {
         this.authService = authService;
+        this.refreshCookieFactory = refreshCookieFactory;
     }
 
     @PostMapping("/register")
@@ -21,7 +25,22 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        return withRefreshCookie(authService.login(request));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<LoginResponse> refresh(
+            @CookieValue(name = RefreshCookieFactory.COOKIE_NAME, required = false)
+                    String rawRefreshToken) {
+        return withRefreshCookie(authService.refresh(rawRefreshToken));
+    }
+
+    private ResponseEntity<LoginResponse> withRefreshCookie(LoginResult result) {
+        return ResponseEntity.ok()
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        refreshCookieFactory.create(result.refreshToken()).toString())
+                .body(result.response());
     }
 }

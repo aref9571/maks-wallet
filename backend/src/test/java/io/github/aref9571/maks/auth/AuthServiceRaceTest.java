@@ -31,10 +31,13 @@ class AuthServiceRaceTest {
 
     @Mock private TokenService tokenService;
 
+    @Mock private RefreshTokenService refreshTokenService;
+
     @Test
     void returnsConflictWhenUniqueConstraintFailsAfterTheEmailCheck() {
         AuthService authService =
-                new AuthService(userRepository, passwordEncoder, CLOCK, tokenService);
+                new AuthService(
+                        userRepository, passwordEncoder, CLOCK, tokenService, refreshTokenService);
         when(userRepository.existsByEmail("anna@example.com")).thenReturn(false);
         when(passwordEncoder.encode("correct horse battery")).thenReturn("hash");
         when(userRepository.saveAndFlush(any(User.class)))

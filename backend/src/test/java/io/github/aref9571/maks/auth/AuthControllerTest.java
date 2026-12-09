@@ -31,6 +31,8 @@ class AuthControllerTest {
 
     @MockitoBean private JwtDecoder jwtDecoder;
 
+    @MockitoBean private RefreshCookieFactory refreshCookieFactory;
+
     @Test
     void returnsCreatedWithUserBodyAndNoLogin() throws Exception {
         UserResponse response =

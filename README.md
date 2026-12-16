@@ -71,3 +71,13 @@ export ADMIN_BOOTSTRAP_PASSWORD=<long admin password>
 ```
 
 2. On every start the backend does this: if either variable is empty, it creates nothing. If an admin already exists, it creates nothing. Otherwise it creates one admin with the role `ADMIN`. So restarting the backend never creates a second admin, and changing the variables later does not change an existing admin.
+
+## Known limitations
+
+### Two tabs can log the user out
+
+The refresh token works only once. When an old refresh token comes back, the backend thinks someone has a copy of it, so it revokes every token of that login and the user must log in again.
+
+If two browser tabs refresh at the same moment, they both send the same token. The first tab gets a new token. The second tab sends a token that is already used, and the backend cannot tell this apart from a stolen copy. Both tabs are logged out.
+
+This is rare, and the user only needs to log in again. A grace period that accepts a used token for a few seconds would avoid it, but it would also give a thief the same seconds, so Maks does not have one.

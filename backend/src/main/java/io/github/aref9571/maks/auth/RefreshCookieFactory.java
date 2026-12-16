@@ -2,6 +2,7 @@ package io.github.aref9571.maks.auth;
 
 import io.github.aref9571.maks.config.CookieProperties;
 import io.github.aref9571.maks.config.RefreshTokenProperties;
+import java.time.Duration;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
@@ -21,12 +22,20 @@ public class RefreshCookieFactory {
     }
 
     public ResponseCookie create(String rawToken) {
-        return ResponseCookie.from(COOKIE_NAME, rawToken)
+        return build(rawToken, tokenProperties.lifetime());
+    }
+
+    public ResponseCookie expire() {
+        return build("", Duration.ZERO);
+    }
+
+    private ResponseCookie build(String value, Duration maxAge) {
+        return ResponseCookie.from(COOKIE_NAME, value)
                 .httpOnly(true)
                 .secure(cookieProperties.secure())
                 .sameSite("Strict")
                 .path(COOKIE_PATH)
-                .maxAge(tokenProperties.lifetime())
+                .maxAge(maxAge)
                 .build();
     }
 }

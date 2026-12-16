@@ -83,6 +83,33 @@ class RefreshFlowTest {
     }
 
     @Test
+    void logoutRevokesTheFamilyAndExpiresTheCookie() throws Exception {
+        String cookieValue = loginAndReadCookieValue(registerNewUser());
+
+        MvcResult result =
+                mockMvc.perform(
+                                post("/api/auth/logout")
+                                        .cookie(new Cookie("refresh_token", cookieValue)))
+                        .andExpect(status().isNoContent())
+                        .andReturn();
+
+        assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+                .startsWith("refresh_token=;")
+                .contains("Path=/api/auth", "Max-Age=0", "HttpOnly", "Secure", "SameSite=Strict");
+        refresh(cookieValue).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutWithoutACookieStillExpiresTheCookie() throws Exception {
+        MvcResult result =
+                mockMvc.perform(post("/api/auth/logout"))
+                        .andExpect(status().isNoContent())
+                        .andReturn();
+
+        assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
+    }
+
+    @Test
     void refreshWithoutACookieIsRejected() throws Exception {
         mockMvc.perform(post("/api/auth/refresh"))
                 .andExpect(status().isUnauthorized())

@@ -44,7 +44,8 @@ public class SecurityConfig {
                                         HttpMethod.POST,
                                         "/api/auth/register",
                                         "/api/auth/login",
-                                        "/api/auth/refresh")
+                                        "/api/auth/refresh",
+                                        "/api/auth/logout")
                                 .permitAll()
                                 .requestMatchers("/api/status", "/actuator/health")
                                 .permitAll()

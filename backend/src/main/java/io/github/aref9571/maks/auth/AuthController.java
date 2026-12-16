@@ -36,6 +36,16 @@ public class AuthController {
         return withRefreshCookie(authService.refresh(rawRefreshToken));
     }
 
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = RefreshCookieFactory.COOKIE_NAME, required = false)
+                    String rawRefreshToken) {
+        authService.logout(rawRefreshToken);
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, refreshCookieFactory.expire().toString())
+                .build();
+    }
+
     private ResponseEntity<LoginResponse> withRefreshCookie(LoginResult result) {
         return ResponseEntity.ok()
                 .header(

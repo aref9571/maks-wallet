@@ -66,6 +66,14 @@ public class RefreshTokenService {
         return new RotatedToken(oldToken.userId(), newRawToken);
     }
 
+    @Transactional
+    public void revokeFamilyOf(String rawToken) {
+        refreshTokenRepository
+                .findByTokenHash(TokenHasher.sha256Hex(rawToken))
+                .ifPresent(token ->
+                        refreshTokenRepository.revokeFamily(token.familyId(), clock.instant()));
+    }
+
     private String generateRawToken() {
         byte[] randomBytes = new byte[TOKEN_BYTES];
         secureRandom.nextBytes(randomBytes);

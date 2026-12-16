@@ -79,6 +79,13 @@ public class AuthService {
         return new LoginResult(toLoginResponse(user), rotated.rawToken());
     }
 
+    public void logout(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            return;
+        }
+        refreshTokenService.revokeFamilyOf(rawRefreshToken);
+    }
+
     private LoginResponse toLoginResponse(User user) {
         return new LoginResponse(
                 tokenService.createAccessToken(user),

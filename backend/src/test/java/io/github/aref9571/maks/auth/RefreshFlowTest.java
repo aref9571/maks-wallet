@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class RefreshFlowTest {
 
     private static final String PASSWORD = "correct horse battery";
+    private static final String CSRF_HEADER = "X-Requested-With";
 
     @Autowired private MockMvc mockMvc;
 
@@ -89,6 +90,7 @@ class RefreshFlowTest {
         MvcResult result =
                 mockMvc.perform(
                                 post("/api/auth/logout")
+                                        .header(CSRF_HEADER, "maks")
                                         .cookie(new Cookie("refresh_token", cookieValue)))
                         .andExpect(status().isNoContent())
                         .andReturn();
@@ -102,7 +104,7 @@ class RefreshFlowTest {
     @Test
     void logoutWithoutACookieStillExpiresTheCookie() throws Exception {
         MvcResult result =
-                mockMvc.perform(post("/api/auth/logout"))
+                mockMvc.perform(post("/api/auth/logout").header(CSRF_HEADER, "maks"))
                         .andExpect(status().isNoContent())
                         .andReturn();
 
@@ -110,8 +112,30 @@ class RefreshFlowTest {
     }
 
     @Test
+    void refreshWithoutTheCsrfHeaderIsForbiddenAndKeepsTheToken() throws Exception {
+        String cookieValue = loginAndReadCookieValue(registerNewUser());
+
+        mockMvc.perform(post("/api/auth/refresh").cookie(new Cookie("refresh_token", cookieValue)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MISSING_CSRF_HEADER"));
+
+        refresh(cookieValue).andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutWithoutTheCsrfHeaderIsForbiddenAndKeepsTheSession() throws Exception {
+        String cookieValue = loginAndReadCookieValue(registerNewUser());
+
+        mockMvc.perform(post("/api/auth/logout").cookie(new Cookie("refresh_token", cookieValue)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MISSING_CSRF_HEADER"));
+
+        refresh(cookieValue).andExpect(status().isOk());
+    }
+
+    @Test
     void refreshWithoutACookieIsRejected() throws Exception {
-        mockMvc.perform(post("/api/auth/refresh"))
+        mockMvc.perform(post("/api/auth/refresh").header(CSRF_HEADER, "maks"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
     }
@@ -123,7 +147,9 @@ class RefreshFlowTest {
 
     private ResultActions refresh(String cookieValue) throws Exception {
         return mockMvc.perform(
-                post("/api/auth/refresh").cookie(new Cookie("refresh_token", cookieValue)));
+                post("/api/auth/refresh")
+                        .header(CSRF_HEADER, "maks")
+                        .cookie(new Cookie("refresh_token", cookieValue)));
     }
 
     private String registerNewUser() throws Exception {

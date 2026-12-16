@@ -70,6 +70,19 @@ class RefreshFlowTest {
     }
 
     @Test
+    void reusingARevokedTokenRevokesTheWholeFamily() throws Exception {
+        String firstCookieValue = loginAndReadCookieValue(registerNewUser());
+        MvcResult rotated = refresh(firstCookieValue).andExpect(status().isOk()).andReturn();
+        String newestCookieValue = rotated.getResponse().getCookie("refresh_token").getValue();
+
+        refresh(firstCookieValue).andExpect(status().isUnauthorized());
+
+        refresh(newestCookieValue)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
+    }
+
+    @Test
     void refreshWithoutACookieIsRejected() throws Exception {
         mockMvc.perform(post("/api/auth/refresh"))
                 .andExpect(status().isUnauthorized())

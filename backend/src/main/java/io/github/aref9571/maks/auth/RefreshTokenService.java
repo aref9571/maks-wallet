@@ -8,11 +8,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RefreshTokenService {
+
+    private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
 
     private static final int TOKEN_BYTES = 32;
 
@@ -37,14 +41,22 @@ public class RefreshTokenService {
         return rawToken;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public RotatedToken rotate(String rawToken) {
         Instant now = clock.instant();
         RefreshToken oldToken =
                 refreshTokenRepository
                         .findByTokenHash(TokenHasher.sha256Hex(rawToken))
                         .orElseThrow(RefreshTokenService::invalidRefreshToken);
-        if (oldToken.isRevoked() || oldToken.isExpired(now)) {
+        if (oldToken.isRevoked()) {
+            int revoked = refreshTokenRepository.revokeFamily(oldToken.familyId(), now);
+            log.warn(
+                    "Refresh token reuse detected, family {} revoked ({} active tokens)",
+                    oldToken.familyId(),
+                    revoked);
+            throw invalidRefreshToken();
+        }
+        if (oldToken.isExpired(now)) {
             throw invalidRefreshToken();
         }
         String newRawToken = generateRawToken();

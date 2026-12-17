@@ -30,6 +30,10 @@ public class User {
 
     private Instant updatedAt;
 
+    private int failedLoginAttempts;
+
+    private Instant lockedUntil;
+
     protected User() {}
 
     public static User register(String email, String passwordHash, String fullName, Clock clock) {
@@ -44,6 +48,32 @@ public class User {
     public void changeFullName(String newFullName, Clock clock) {
         this.fullName = newFullName;
         this.updatedAt = clock.instant();
+    }
+
+    public int failedLoginAttempts() {
+        return failedLoginAttempts;
+    }
+
+    public Instant lockedUntil() {
+        return lockedUntil;
+    }
+
+    public boolean isLockedAt(Instant moment) {
+        return lockedUntil != null && moment.isBefore(lockedUntil);
+    }
+
+    public void recordFailedLogin() {
+        failedLoginAttempts++;
+    }
+
+    public void lockUntil(Instant unLockMoment) {
+        this.lockedUntil = unLockMoment;
+        this.failedLoginAttempts = 0;
+    }
+
+    public void recordSuccessfulLogin() {
+        failedLoginAttempts = 0;
+        lockedUntil = null;
     }
 
     public UUID id() {

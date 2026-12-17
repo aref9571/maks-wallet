@@ -23,6 +23,13 @@ public class GlobalExceptionHandler {
         return problem(exception.errorCode(), exception.getMessage(), List.of());
     }
 
+    @ExceptionHandler(AccountLockedException.class)
+    public ProblemDetail handleAccountLocked(AccountLockedException exception) {
+        ProblemDetail problem = problem(exception.errorCode(), exception.getMessage(), List.of());
+        problem.setProperty("lockedUntil", exception.lockedUntil().toString());
+        return problem;
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidation(MethodArgumentNotValidException exception) {
         List<FieldViolation> errors = new ArrayList<>();

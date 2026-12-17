@@ -12,6 +12,7 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Invalid refresh token"),
     MISSING_CSRF_HEADER(HttpStatus.FORBIDDEN, "Missing CSRF header"),
+    ACCOUNT_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "Account locked"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
     private final HttpStatus status;

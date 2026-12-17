@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.aref9571.maks.common.error.AccountLockedException;
 import io.github.aref9571.maks.common.error.ApiException;
 import io.github.aref9571.maks.common.error.ErrorCode;
 import io.github.aref9571.maks.config.SecurityConfig;
@@ -98,5 +99,24 @@ class AuthControllerTest {
                                         "{\"email\":\" Anna@Example.com \",\"fullName\":\"Anna"
                                                 + " Smith\",\"password\":\"correct horse battery\"}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void returnsTooManyRequestsWithUnlockTimeWhenTheAccountIsLocked() throws Exception {
+        when(authService.login(any(LoginRequest.class)))
+                .thenThrow(
+                        new AccountLockedException(
+                                Instant.parse("2026-12-17T10:15:00Z"),
+                                "Too many failed logins. Try again later."));
+
+        mockMvc.perform(
+                        post("/api/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"email\":\"anna@example.com\","
+                                                + "\"password\":\"correct horse battery\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"))
+                .andExpect(jsonPath("$.lockedUntil").value("2026-12-17T10:15:00Z"));
     }
 }

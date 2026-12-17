@@ -1,5 +1,6 @@
 package io.github.aref9571.maks.auth;
 
+import io.github.aref9571.maks.common.error.AccountLockedException;
 import io.github.aref9571.maks.common.error.ApiException;
 import io.github.aref9571.maks.common.error.ErrorCode;
 import io.github.aref9571.maks.user.User;
@@ -22,18 +23,21 @@ public class AuthService {
     private final TokenService tokenService;
     private final String dummyPasswordHash;
     private final RefreshTokenService refreshTokenService;
+    private final LoginAttemptPolicy loginAttemptPolicy;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             Clock clock,
             TokenService tokenService,
-            RefreshTokenService refreshTokenService) {
+            RefreshTokenService refreshTokenService,
+            LoginAttemptPolicy loginAttemptPolicy) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
         this.tokenService = tokenService;
         this.refreshTokenService = refreshTokenService;
+        this.loginAttemptPolicy = loginAttemptPolicy;
         this.dummyPasswordHash = passwordEncoder.encode("not-a-real-password");
     }
 
@@ -55,16 +59,28 @@ public class AuthService {
     public LoginResult login(LoginRequest request) {
         String email = request.email().toLowerCase(Locale.ROOT);
         Optional<User> found = userRepository.findByEmail(email);
+        if (found.isPresent() && loginAttemptPolicy.isLocked(found.get())) {
+            throw new AccountLockedException(
+                    found.get().lockedUntil(), "Too many failed logins. Try again later.");
+        }
         String hashToCheck = found.map(User::passwordHash).orElse(dummyPasswordHash);
         boolean passwordMatches = passwordEncoder.matches(request.password(), hashToCheck);
         if (found.isEmpty() || !passwordMatches) {
+            found.ifPresent(this::recordFailedLogin);
             throw new ApiException(
                     ErrorCode.INVALID_CREDENTIALS, "Email or password is incorrect.");
         }
         User user = found.get();
+        loginAttemptPolicy.recordSuccess(user);
+        userRepository.save(user);
         LoginResponse loginResponse = toLoginResponse(user);
         String refreshToken = refreshTokenService.issue(user.id(), UUID.randomUUID());
         return new LoginResult(loginResponse, refreshToken);
+    }
+
+    private void recordFailedLogin(User user) {
+        loginAttemptPolicy.recordFailure(user);
+        userRepository.save(user);
     }
 
     public LoginResult refresh(String rawRefreshToken) {

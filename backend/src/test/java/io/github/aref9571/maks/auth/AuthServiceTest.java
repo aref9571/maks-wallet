@@ -26,7 +26,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TestcontainersConfiguration.class, AuthService.class, AuthServiceTest.TestBeans.class})
+@Import({
+    TestcontainersConfiguration.class,
+    AuthService.class,
+    LoginAttemptPolicy.class,
+    AuthServiceTest.TestBeans.class
+})
 class AuthServiceTest {
 
     @TestConfiguration
@@ -115,6 +120,58 @@ class AuthServiceTest {
     @Test
     void rejectsUnknownEmailWithTheSameInvalidCredentials() {
         assertInvalidCredentials(new LoginRequest("nobody@example.com", "wrong password here"));
+    }
+
+    @Test
+    void locksTheAccountAfterFiveWrongPasswords() {
+        authService.register(
+                new RegisterRequest("anna@example.com", "Anna Smith", "correct horse battery"));
+        for (int i = 0; i < 5; i++) {
+            assertInvalidCredentials(new LoginRequest("anna@example.com", "wrong password here"));
+        }
+
+        assertAccountLocked(new LoginRequest("anna@example.com", "correct horse battery"));
+    }
+
+    @Test
+    void lockedAccountAnswersAccountLockedEvenForAWrongPassword() {
+        authService.register(
+                new RegisterRequest("anna@example.com", "Anna Smith", "correct horse battery"));
+        for (int i = 0; i < 5; i++) {
+            assertInvalidCredentials(new LoginRequest("anna@example.com", "wrong password here"));
+        }
+
+        assertAccountLocked(new LoginRequest("anna@example.com", "wrong password here"));
+    }
+
+    @Test
+    void successfulLoginResetsTheFailureCount() {
+        when(tokenService.createAccessToken(any(User.class))).thenReturn("token-value");
+        when(tokenService.accessTokenLifeTimeSeconds()).thenReturn(900L);
+        when(refreshTokenService.issue(any(), any())).thenReturn("raw-refresh-token");
+        authService.register(
+                new RegisterRequest("anna@example.com", "Anna Smith", "correct horse battery"));
+        for (int i = 0; i < 4; i++) {
+            assertInvalidCredentials(new LoginRequest("anna@example.com", "wrong password here"));
+        }
+        authService.login(new LoginRequest("anna@example.com", "correct horse battery"));
+
+        for (int i = 0; i < 4; i++) {
+            assertInvalidCredentials(new LoginRequest("anna@example.com", "wrong password here"));
+        }
+
+        LoginResult result =
+                authService.login(new LoginRequest("anna@example.com", "correct horse battery"));
+        assertThat(result.response().accessToken()).isEqualTo("token-value");
+    }
+
+    private void assertAccountLocked(LoginRequest request) {
+        assertThatThrownBy(() -> authService.login(request))
+                .isInstanceOfSatisfying(
+                        ApiException.class,
+                        exception ->
+                                assertThat(exception.errorCode())
+                                        .isEqualTo(ErrorCode.ACCOUNT_LOCKED));
     }
 
     private void assertInvalidCredentials(LoginRequest request) {

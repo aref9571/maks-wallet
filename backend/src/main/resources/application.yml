@@ -23,3 +23,6 @@ maks:
   admin:
     bootstrap-email: ${ADMIN_BOOTSTRAP_EMAIL:}
     bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"

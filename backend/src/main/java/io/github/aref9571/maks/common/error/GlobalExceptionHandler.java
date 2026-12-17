@@ -1,9 +1,11 @@
 package io.github.aref9571.maks.common.error;
 
+import io.github.aref9571.maks.common.web.RequestIdFilter;
 import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -71,8 +73,13 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(errorCode.status(), detail);
         problem.setTitle(errorCode.title());
         problem.setProperty("code", errorCode.name());
-        problem.setProperty("requestId", "");
+        problem.setProperty("requestId", currentRequestId());
         problem.setProperty("errors", errors);
         return problem;
+    }
+
+    private static String currentRequestId() {
+        String requestId = MDC.get(RequestIdFilter.MDC_KEY);
+        return requestId == null ? "" : requestId;
     }
 }

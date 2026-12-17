@@ -98,7 +98,21 @@ class GlobalExceptionHandlerTest {
     @Test
     void includesRequestIdAndEmptyErrorsOnEveryErrorResponse() throws Exception {
         mockMvc.perform(get("/api/error-test/api-exception"))
-                .andExpect(jsonPath("$.requestId").value(""))
+                .andExpect(jsonPath("$.requestId").isNotEmpty())
                 .andExpect(jsonPath("$.errors").isEmpty());
+    }
+
+    @Test
+    void problemDetailsCarryTheSameRequestIdAsTheResponseHeader() throws Exception {
+        MvcResult result =
+                mockMvc.perform(get("/api/error-test/api-exception"))
+                        .andExpect(status().isNotFound())
+                        .andReturn();
+
+        String headerId = result.getResponse().getHeader("X-Request-Id");
+
+        assertThat(headerId).isNotBlank();
+        assertThat(result.getResponse().getContentAsString())
+                .contains("\"requestId\":\"" + headerId + "\"");
     }
 }

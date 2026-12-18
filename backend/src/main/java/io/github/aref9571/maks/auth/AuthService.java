@@ -9,6 +9,8 @@ import java.time.Clock;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ public class AuthService {
     private final String dummyPasswordHash;
     private final RefreshTokenService refreshTokenService;
     private final LoginAttemptPolicy loginAttemptPolicy;
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     public AuthService(
             UserRepository userRepository,
@@ -67,12 +70,14 @@ public class AuthService {
         boolean passwordMatches = passwordEncoder.matches(request.password(), hashToCheck);
         if (found.isEmpty() || !passwordMatches) {
             found.ifPresent(this::recordFailedLogin);
+            log.warn("Login failed for {}", EmailMasker.maskEmail(email));
             throw new ApiException(
                     ErrorCode.INVALID_CREDENTIALS, "Email or password is incorrect.");
         }
         User user = found.get();
         loginAttemptPolicy.recordSuccess(user);
         userRepository.save(user);
+        log.info("Login succeeded for user {}", user.id());
         LoginResponse loginResponse = toLoginResponse(user);
         String refreshToken = refreshTokenService.issue(user.id(), UUID.randomUUID());
         return new LoginResult(loginResponse, refreshToken);
@@ -81,6 +86,9 @@ public class AuthService {
     private void recordFailedLogin(User user) {
         loginAttemptPolicy.recordFailure(user);
         userRepository.save(user);
+        if (loginAttemptPolicy.isLocked(user)) {
+            log.warn("Account of user {} locked until {}", user.id(), user.lockedUntil());
+        }
     }
 
     public LoginResult refresh(String rawRefreshToken) {

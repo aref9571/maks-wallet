@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.github.aref9571.maks.TestcontainersConfiguration;
 import io.github.aref9571.maks.common.error.ApiException;
 import io.github.aref9571.maks.common.error.ErrorCode;
@@ -12,7 +16,11 @@ import io.github.aref9571.maks.user.User;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -57,6 +65,20 @@ class AuthServiceTest {
     @MockitoBean private TokenService tokenService;
 
     @MockitoBean private RefreshTokenService refreshTokenService;
+
+    private ListAppender<ILoggingEvent> logEvents;
+
+    @BeforeEach
+    void captureAuthServiceLogs() {
+        logEvents = new ListAppender<>();
+        logEvents.start();
+        ((Logger) LoggerFactory.getLogger(AuthService.class)).addAppender(logEvents);
+    }
+
+    @AfterEach
+    void stopCapturingAuthServiceLogs() {
+        ((Logger) LoggerFactory.getLogger(AuthService.class)).detachAppender(logEvents);
+    }
 
     @Test
     void storesTrimmedLowerCaseEmailAndBcryptHash() {
@@ -163,6 +185,57 @@ class AuthServiceTest {
         LoginResult result =
                 authService.login(new LoginRequest("anna@example.com", "correct horse battery"));
         assertThat(result.response().accessToken()).isEqualTo("token-value");
+    }
+
+    @Test
+    void failedLoginLogsTheMaskedEmailAndNeverThePassword() {
+        authService.register(
+                new RegisterRequest("anna@example.com", "Anna Smith", "correct horse battery"));
+
+        assertInvalidCredentials(new LoginRequest("anna@example.com", "wrong password here"));
+
+        assertThat(loggedMessages())
+                .anySatisfy(message -> assertThat(message).contains("a***@example.com"))
+                .noneSatisfy(message ->
+                        assertThat(message)
+                                .containsAnyOf("anna@example.com", "wrong password here"));
+    }
+
+    @Test
+    void successfulLoginLogsTheUserIdAndNotTheEmail() {
+        when(tokenService.createAccessToken(any(User.class))).thenReturn("token-value");
+        when(tokenService.accessTokenLifeTimeSeconds()).thenReturn(900L);
+        when(refreshTokenService.issue(any(), any())).thenReturn("raw-refresh-token");
+        authService.register(
+                new RegisterRequest("anna@example.com", "Anna Smith", "correct horse battery"));
+
+        LoginResult result =
+                authService.login(new LoginRequest("anna@example.com", "correct horse battery"));
+
+        String userId = result.response().user().id().toString();
+        assertThat(loggedMessages())
+                .anySatisfy(message -> assertThat(message).contains(userId))
+                .noneSatisfy(message -> assertThat(message).contains("anna@example.com"));
+    }
+
+    @Test
+    void lockoutIsLoggedAsAWarning() {
+        authService.register(
+                new RegisterRequest("anna@example.com", "Anna Smith", "correct horse battery"));
+
+        for (int i = 0; i < 5; i++) {
+            assertInvalidCredentials(new LoginRequest("anna@example.com", "wrong password here"));
+        }
+
+        assertThat(logEvents.list)
+                .anySatisfy(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(event.getFormattedMessage()).contains("locked");
+                });
+    }
+
+    private List<String> loggedMessages() {
+        return logEvents.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
     }
 
     private void assertAccountLocked(LoginRequest request) {

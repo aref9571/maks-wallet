@@ -21,8 +21,7 @@ public class LoginAttemptPolicy {
         return user.isLockedAt(clock.instant());
     }
 
-    public void recordFailure(User user) {
-        user.recordFailedLogin();
+    public void lockIfLimitReached(User user) {
         if (user.failedLoginAttempts() >= MAX_FAILED_ATTEMPTS) {
             Instant unlockMoment = clock.instant().plus(LOCKED_DURATION);
             user.lockUntil(unlockMoment);

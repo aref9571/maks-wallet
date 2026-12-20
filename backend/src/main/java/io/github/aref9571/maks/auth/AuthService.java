@@ -84,10 +84,12 @@ public class AuthService {
     }
 
     private void recordFailedLogin(User user) {
-        loginAttemptPolicy.recordFailure(user);
-        userRepository.save(user);
-        if (loginAttemptPolicy.isLocked(user)) {
-            log.warn("Account of user {} locked until {}", user.id(), user.lockedUntil());
+        userRepository.incrementFailedLoginAttempts(user.id());
+        User current = userRepository.findById(user.id()).orElseThrow();
+        loginAttemptPolicy.lockIfLimitReached(current);
+        if (loginAttemptPolicy.isLocked(current)) {
+            userRepository.save(current);
+            log.warn("Account of user {} locked until {}", current.id(), current.lockedUntil());
         }
     }
 

@@ -21,7 +21,8 @@ class LoginAttemptPolicyTest {
         User user = newUser();
 
         for (int i = 0; i < 4; i++) {
-            policy.recordFailure(user);
+            user.recordFailedLogin();
+            policy.lockIfLimitReached(user);
         }
 
         assertThat(policy.isLocked(user)).isFalse();
@@ -32,7 +33,8 @@ class LoginAttemptPolicyTest {
         User user = newUser();
 
         for (int i = 0; i < 5; i++) {
-            policy.recordFailure(user);
+            user.recordFailedLogin();
+            policy.lockIfLimitReached(user);
         }
 
         assertThat(policy.isLocked(user)).isTrue();
@@ -43,7 +45,8 @@ class LoginAttemptPolicyTest {
     void accountIsUnlockedAtTheExactUnlockMoment() {
         User user = newUser();
         for (int i = 0; i < 5; i++) {
-            policy.recordFailure(user);
+            user.recordFailedLogin();
+            policy.lockIfLimitReached(user);
         }
         Clock atUnlock = Clock.fixed(NOW.plus(Duration.ofMinutes(15)), ZoneOffset.UTC);
 
@@ -56,12 +59,14 @@ class LoginAttemptPolicyTest {
     void successResetsTheFailureCount() {
         User user = newUser();
         for (int i = 0; i < 4; i++) {
-            policy.recordFailure(user);
+            user.recordFailedLogin();
+            policy.lockIfLimitReached(user);
         }
 
         policy.recordSuccess(user);
         for (int i = 0; i < 4; i++) {
-            policy.recordFailure(user);
+            user.recordFailedLogin();
+            policy.lockIfLimitReached(user);
         }
 
         assertThat(policy.isLocked(user)).isFalse();

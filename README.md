@@ -72,6 +72,38 @@ export ADMIN_BOOTSTRAP_PASSWORD=<long admin password>
 
 2. On every start the backend does this: if either variable is empty, it creates nothing. If an admin already exists, it creates nothing. Otherwise it creates one admin with the role `ADMIN`. So restarting the backend never creates a second admin, and changing the variables later does not change an existing admin.
 
+## Backend: authentication
+
+The backend registers users, logs them in and keeps them logged in with two tokens. All requests below are ready to run in `docs/http/auth.http` (VS Code with the REST Client extension). Start the database and the backend first.
+
+| Token | Where it lives | Lifetime |
+|---|---|---|
+| Access token (JWT) | In the response body; the client keeps it in memory and sends it as `Authorization: Bearer <token>` | 15 minutes |
+| Refresh token | In the `refresh_token` cookie (`HttpOnly`, `SameSite=Strict`, `Path=/api/auth`); the database stores only its hash | 7 days |
+
+1. Register with `POST /api/auth/register` and the body `{"email": "...", "fullName": "...", "password": "..."}`. The password needs 10 to 128 characters. The answer is 201 with the user. The same email again gives 409.
+
+2. Log in with `POST /api/auth/login` and the body `{"email": "...", "password": "..."}`. The answer is 200 with `accessToken`, and a `Set-Cookie` header with the refresh cookie. A wrong email and a wrong password both give the same 401 `INVALID_CREDENTIALS`.
+
+3. Call a protected endpoint with the access token. `GET /api/users/me` returns the logged-in user. Without a token, or with an expired one, the answer is 401.
+
+4. When the access token expires, get a new one with `POST /api/auth/refresh`. This request needs the header `X-Requested-With: maks` and the refresh cookie. The answer contains a new access token and a new refresh cookie, and the old refresh token stops working. Without the header the answer is 403 `MISSING_CSRF_HEADER`.
+
+5. Log out with `POST /api/auth/logout` (same header). The answer is 204, the cookie is cleared and the refresh tokens of this login are revoked. The access token you already have stays valid until it expires.
+
+After 5 wrong passwords in a row the account is locked for 15 minutes: even the correct password answers 429 `ACCOUNT_LOCKED` with the time when it unlocks. A successful login resets the counter.
+
+Every response carries an `X-Request-Id` header, and error bodies contain the same `requestId`. Send it when you report a problem; the same id is in the server log. A request id you send yourself is used only if it is a UUID.
+
+Settings that matter:
+
+| Variable | Meaning |
+|---|---|
+| `JWT_SECRET` | Base64 key that signs the access tokens. The default in `application.yml` is for local development only; use your own long random value everywhere else. |
+| `COOKIE_SECURE` | `true` makes the browser send the refresh cookie only over HTTPS. The default `false` exists so that the cookie works on `http://localhost`. Set it to `true` in production. |
+
+More about the risks and the known limits: `docs/security.md`.
+
 ## Known limitations
 
 ### Two tabs can log the user out

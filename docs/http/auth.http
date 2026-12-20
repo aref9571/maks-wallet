@@ -90,3 +90,35 @@ X-Requested-With: maks
 ### Refresh after logout (expect 401 INVALID_REFRESH_TOKEN)
 POST http://localhost:8080/api/auth/refresh
 X-Requested-With: maks
+
+### Register Bob for the lockout demo
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "bob@example.com",
+  "fullName": "Bob Jones",
+  "password": "bob has a long password"
+}
+
+### Bob, wrong password: send this 5 times (expect 401 each time)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "bob@example.com",
+  "password": "wrong password here"
+}
+
+### Bob, now the CORRECT password (expect 429 ACCOUNT_LOCKED with the unlock time)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "bob@example.com",
+  "password": "bob has a long password"
+}
+
+### Own request id (expect the same id in the X-Request-Id response header)
+GET http://localhost:8080/api/status
+X-Request-Id: 3f2a9c1e-5b7d-4e8a-9c0b-1d2e3f4a5b6c
